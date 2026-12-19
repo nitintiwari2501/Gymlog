@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GymLog</title>
+<meta name="claude:search" content="A mobile gym and health tracker app. Log each exercise's sets, reps and weight in kg, plates or machine pin level, with a rest timer and last-session comparison, plus diet protein, chai sugar, water, body weight, waist and blood pressure. Includes progress charts, a calendar and backup export. Works like a workout log or fitness diary app.">
+<meta name="theme-color" content="#00875a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f4,#0e1311);--card:light-dark(#ffffff,#18201c);--ink:light-dark(#121614,#eef2ef);--mute:light-dark(#5b645f,#a3ada7);--line:light-dark(#dde2df,#2a332e);--pri:light-dark(#00875a,#2fc48a);--pri-ink:#fff;--acc:light-dark(#e8590c,#ff8a3d);--warn:light-dark(#b42318,#ff6b5e);--soft:light-dark(#e6f4ee,#13291f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
+button{border:0;border-radius:10px;padding:10px 14px;min-height:44px;background:var(--soft);color:var(--ink);font-weight:600;cursor:pointer}
+button.pri{background:var(--pri);color:var(--pri-ink)}
+button.ghost{background:none;border:1.5px solid var(--line)}
+button.sm{min-height:36px;padding:6px 10px;font-size:14px}
+button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+a{color:var(--pri)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:8px}
+header h1{font-size:20px;margin:0;flex:1}
+.datebar{display:flex;align-items:center;gap:4px}
+.datebar button{background:rgba(255,255,255,.18);color:#fff;min-height:40px;padding:6px 12px}
+.datebar .lbl{font-weight:700;font-size:15px;text-align:center;min-width:92px}
+main{padding:12px;max-width:640px;margin:auto}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid var(--line)}
+.card h2{font-size:18px;margin:0 0 8px}
+.card h3{font-size:16px;margin:0}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.wrap{flex-wrap:wrap}
+.mute{color:var(--mute);font-size:14px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--pri)}
+.warn{color:var(--warn);font-weight:600}
+.bar{height:12px;background:var(--line);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pri);border-radius:999px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{background:none;border-radius:0;min-height:60px;font-size:12px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--pri)}
+</style>
+<header>
+  <h1 id="ttl">GymLog</h1>
+  <div class="datebar"><button id="prev" aria-label="Previous day">‹</button><div class="lbl" id="dlbl"></div><button id="next" aria-label="Next day">›</button></div>
+</header>
+
+<style>
+.ex{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.ex:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.exhead{display:flex;gap:8px;align-items:flex-start}
+.exhead .nm{flex:1}
+.exhead .nm b{font-size:17px}
+.rec{font-size:14px;color:var(--mute);margin:4px 0}
+.rec b{color:var(--acc)}
+.last{font-size:13px;background:var(--soft);border-radius:8px;padding:6px 8px;margin:6px 0}
+.hint{font-size:13px;color:var(--acc);font-weight:600;margin:4px 0}
+.sets{display:grid;gap:6px;margin-top:6px}
+.set{display:grid;grid-template-columns:28px 1fr 1fr 48px;gap:6px;align-items:center}
+.set .n{font-weight:700;color:var(--mute);text-align:center}
+.set input{text-align:center;padding:8px 4px}
+.set .chk{min-height:44px;padding:0;font-size:20px;background:var(--line)}
+.set .chk.done{background:var(--pri);color:#fff}
+.platebtn{min-height:44px;padding:4px;font-size:14px;background:var(--bg);border:1.5px solid var(--line)}
+.exfoot{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.exfoot button{flex:none}
+.pain.on{background:var(--warn);color:#fff}
+.cardio{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin-top:8px}
+#timer{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:7;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;display:none;align-items:center;gap:10px;max-width:616px;margin:auto}
+#timer.on{display:flex}
+#timer b{font-size:24px;flex:1;font-variant-numeric:tabular-nums}
+#timer button{background:rgba(127,127,127,.3);color:inherit}
+</style>
+<main id="view"></main>
+<div id="timer" role="status"><span>Rest</span><b id="tleft">1:15</b><button id="tplus">+15 s</button><button id="tskip">Skip</button></div>
+
+<style>
+.modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 10px;font-size:19px}
+.plates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.plates button{min-height:52px;font-size:17px}
+.foodlist{display:grid;gap:6px;max-height:46vh;overflow:auto;margin:8px 0}
+.food{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--bg);border:1px solid var(--line);font-weight:500}
+.food span{color:var(--mute);font-size:13px;flex:none}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.item:last-child{border-bottom:0}
+.item button{flex:none}
+.ring{display:flex;align-items:center;gap:14px}
+.ring svg{width:110px;height:110px;flex:none}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}
+.cal .h{color:var(--mute);font-weight:600}
+.cal button{min-height:46px;padding:2px;background:var(--bg);font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px}
+.cal button.today{outline:2px solid var(--pri)}
+.dots{display:flex;gap:2px;height:6px}
+.dots i{width:6px;height:6px;border-radius:50%}
+.chart{width:100%;height:180px;display:block}
+.stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat div{background:var(--bg);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:22px}
+label.f{display:block;font-size:14px;color:var(--mute);margin-bottom:8px}
+label.f input,label.f select{margin-top:4px;color:var(--ink)}
+.toast{position:fixed;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;z-index:30;font-weight:600;font-size:14px;display:none;max-width:90vw;text-align:center}
+.toast.on{display:block}
+</style>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="workout" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Workout</button>
+  <button data-tab="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3c-3 4-6 7-6 11a6 6 0 0 0 12 0c0-4-3-7-6-11z"/></svg>Food & water</button>
+  <button data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Body</button>
+  <button data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Progress</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
+</nav>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return ymd(d); };
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+const fmt = n => Number.isInteger(n) ? String(n) : String(Math.round(n*100)/100);
+const DAYN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+const uid = () => Math.random().toString(36).slice(2, 9);
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),2200); }
+
+/* ---------- exercise library: recommended sets, reps, tip, video ---------- */
+const LIB = {
+ 'leg-press':{n:'Leg press',m:'plates',base:0,s:3,r:'12–15',tip:'Feet high and hip-width. Knees stop at about 90°. Don\'t lock knees.',q:'leg press machine proper form'},
+ 'box-squat':{n:'Box squat to bench',m:'kg',s:3,r:'10–12',tip:'Light dumbbell at chest. Sit back to the bench, stand up. Knees in line with toes.',q:'goblet box squat to bench form'},
+ 'seated-leg-curl':{n:'Seated leg curl',m:'pin',s:3,r:'12–15',tip:'Pad above heels. Curl down, pause, return slowly.',q:'seated leg curl machine form'},
+ 'glute-bridge':{n:'Glute bridge',m:'bw',s:3,r:'12–15',tip:'Squeeze glutes, lift hips, hold 1 second.',q:'glute bridge exercise proper form'},
+ 'calf-raise':{n:'Standing calf raise',m:'kg',s:3,r:'15',tip:'Rise onto toes, pause, lower slowly. Hold a support.',q:'standing calf raise proper form'},
+ 'hip-abduction':{n:'Hip abduction machine',m:'pin',s:2,r:'15',tip:'Push knees outward, return slowly.',q:'hip abduction machine how to use'},
+ 'chest-press':{n:'Machine chest press',m:'pin',s:3,r:'10–12',tip:'Handles at mid-chest. Stop short of locking elbows.',q:'machine chest press proper form'},
+ 'incline-db-press':{n:'Low-incline dumbbell press',m:'kg',s:3,r:'10–12',tip:'Bench at 30°. Elbows about 45° from body.',q:'low incline dumbbell press form'},
+ 'shoulder-press':{n:'Machine shoulder press (light)',m:'pin',s:3,r:'10–12',tip:'Head on pad, chin tucked. Light weight. Skip if neck or arm hurts.',q:'machine shoulder press proper form'},
+ 'lateral-raise':{n:'Lateral raise',m:'kg',s:3,r:'12–15',tip:'Raise to shoulder height only, elbows soft.',q:'dumbbell lateral raise proper form'},
+ 'pec-deck':{n:'Pec deck',m:'pin',s:2,r:'12–15',tip:'Bring arms together in front of chest, return slowly.',q:'pec deck machine fly proper form'},
+ 'pushdown':{n:'Cable triceps pushdown',m:'pin',s:3,r:'12–15',tip:'Elbows pinned to sides.',q:'cable triceps pushdown proper form'},
+ 'lat-pulldown':{n:'Lat pulldown',m:'pin',s:3,r:'10–12',tip:'Pull to upper chest, never behind neck. Head still.',q:'lat pulldown proper form'},
+ 'cable-row':{n:'Seated cable row',m:'pin',s:3,r:'10–12',tip:'Sit tall, pull to belly, squeeze shoulder blades.',q:'seated cable row proper form'},
+ 'cs-row':{n:'Chest-supported dumbbell row',m:'kg',s:3,r:'10–12',tip:'Chest on incline bench, row dumbbells to your sides.',q:'chest supported incline dumbbell row form'},
+ 'face-pull':{n:'Face pull',m:'pin',s:3,r:'12–15',tip:'Rope to forehead, elbows high and wide.',q:'cable face pull proper form'},
+ 'rev-pec-deck':{n:'Reverse pec deck',m:'pin',s:2,r:'15',tip:'Open arms to the sides, squeeze upper back.',q:'reverse pec deck rear delt fly form'},
+ 'db-curl':{n:'Dumbbell curl',m:'kg',s:3,r:'12',tip:'Elbows at sides, no swinging.',q:'dumbbell bicep curl proper form'},
+ 'rdl':{n:'Dumbbell Romanian deadlift',m:'kg',s:3,r:'10–12',tip:'Soft knees, hips back, flat back. Stand by squeezing glutes.',q:'dumbbell romanian deadlift proper form'},
+ 'hip-thrust':{n:'Hip thrust',m:'plates',base:20,s:3,r:'10–12',tip:'Upper back on bench, drive hips up, hold 1 s. Chin tucked.',q:'hip thrust bench proper form'},
+ 'lying-leg-curl':{n:'Lying leg curl',m:'pin',s:3,r:'12',tip:'Hips pressed into pad. Curl heels to glutes.',q:'lying leg curl machine form'},
+ 'step-up':{n:'Low step-up',m:'kg',s:3,r:'10 each leg',tip:'15–20 cm step, push through heel. Skip if knee hurts.',q:'low step up exercise knee friendly'},
+ 'seated-calf':{n:'Seated calf raise',m:'plates',base:0,s:3,r:'15',tip:'Raise heels high, pause, lower fully.',q:'seated calf raise machine form'},
+ 'dead-bug':{n:'Dead bug',m:'bw',s:3,r:'10 each side',tip:'Lower opposite arm and leg slowly. Back flat on floor.',q:'dead bug exercise proper form'},
+ 'bird-dog':{n:'Bird dog',m:'bw',s:3,r:'10 each side',tip:'Extend opposite arm and leg, hold 2 s. Look at the floor.',q:'bird dog exercise proper form'},
+ 'cg-pulldown':{n:'Close-grip lat pulldown',m:'pin',s:3,r:'10–12',tip:'Palms facing, pull to upper chest.',q:'close grip neutral lat pulldown form'},
+ 'incline-pushup':{n:'Incline push-up',m:'bw',s:3,r:'8–15',tip:'Hands on bench, body straight, eyes on the bench.',q:'incline push up on bench proper form'},
+ 'one-arm-row':{n:'One-arm dumbbell row',m:'kg',s:3,r:'10–12 each',tip:'Knee and hand on bench, pull dumbbell to hip.',q:'one arm dumbbell row proper form'},
+ 'cable-lat-raise':{n:'Cable lateral raise',m:'pin',s:3,r:'10–12',tip:'Raise to shoulder height, shoulders down away from ears.',q:'single arm cable lateral raise form'},
+ 'cable-curl':{n:'Cable curl',m:'pin',s:2,r:'12–15',tip:'Elbows at sides.',q:'cable bicep curl proper form'},
+ 'oh-triceps':{n:'Rope overhead triceps extension',m:'pin',s:2,r:'12–15',tip:'Elbows by head, extend forward. Stop if neck strains.',q:'cable rope overhead triceps extension form'},
+ 'side-plank':{n:'Side plank on knees',m:'time',s:3,r:'20–30 s each side',tip:'Elbow under shoulder, breathe normally.',q:'modified side plank on knees'},
+ 'pallof':{n:'Pallof press',m:'pin',s:3,r:'10 each side',tip:'Press out from chest, hold 2 s, resist the twist.',q:'pallof press proper form'},
+ 'chin-tuck':{n:'Chin tuck',m:'bw',s:1,r:'10 × 3 s hold',tip:'Slide chin straight back. Daily neck routine.',q:'chin tuck exercise physiotherapy'},
+ 'scap-squeeze':{n:'Shoulder blade squeeze',m:'bw',s:1,r:'10 × 3 s hold',tip:'Shoulder blades back and down.',q:'scapular retraction exercise physiotherapy'},
+ 'neck-bend':{n:'Neck side bend',m:'bw',s:1,r:'5 each side × 10 s',tip:'Ear to shoulder, mild stretch only.',q:'neck side bend stretch physiotherapy'},
+ 'neck-iso':{n:'Neck isometric press',m:'bw',s:1,r:'5 each way × 5 s',tip:'Palm against head, head doesn\'t move.',q:'neck isometric exercises physiotherapy'}
+};
+const NECK = ['chin-tuck','scap-squeeze','neck-bend','neck-iso'];
+const CARDIO = {c:'Cycling', x:'Cross trainer', w:'Incline walk'};
+const defaultPlan = () => ({
+ 0:{name:'Rest + family walk', ex:[...NECK], cardio:{}},
+ 1:{name:'Lower A (knee-friendly)', ex:['leg-press','box-squat','seated-leg-curl','glute-bridge','calf-raise','hip-abduction',...NECK], cardio:{c:10,x:12}},
+ 2:{name:'Upper push', ex:['chest-press','incline-db-press','shoulder-press','lateral-raise','pec-deck','pushdown',...NECK], cardio:{c:10,x:12}},
+ 3:{name:'Upper pull', ex:['lat-pulldown','cable-row','cs-row','face-pull','rev-pec-deck','db-curl',...NECK], cardio:{c:10,x:12}},
+ 4:{name:'Lower B + core', ex:['rdl','hip-thrust','lying-leg-curl','step-up','seated-calf','dead-bug','bird-dog',...NECK], cardio:{c:10,x:12}},
+ 5:{name:'Upper full + core', ex:['cg-pulldown','incline-pushup','one-arm-row','cable-lat-raise','cable-curl','oh-triceps','side-plank','pallof',...NECK], cardio:{c:10,x:12}},
+ 6:{name:'Steady cardio + stretching', ex:[...NECK], cardio:{c:15,x:15,w:12}}
+});
+
+/* ---------- foods: protein per serving (approximate) ---------- */
+const FOODS = [
+ ['Whey isolate','1 scoop',25],['Paneer','50 g',9],['Paneer bhurji','1 katori',14],['Tofu','100 g',12],['Soya chunks','30 g dry',15],
+ ['Hung curd / Greek yogurt','100 g',10],['Curd (dahi)','1 katori',5],['Milk','1 glass',8],['Chaas / buttermilk','1 glass',3],
+ ['Moong dal','1 katori',7],['Toor / arhar dal','1 katori',7],['Rajma','1 katori',8],['Chole','1 katori',8],['Sprouts','1 katori',7],
+ ['Besan chilla','1',6],['Moong dal chilla','1',7],['Paneer sandwich','1',12],['Sattu drink','2 tbsp',6],['Roasted chana','30 g',6],
+ ['Peanuts','30 g',7],['Almonds','10',2.5],['Makhana','1 katori',2],['Oats','40 g',5],['Poha','1 plate',4],['Upma','1 plate',5],
+ ['Idli','2',4],['Dosa','1',3],['Roti','1',3],['Rice','1 katori',3],['Sabzi','1 katori',2],['Fruit','1',1],['Salad','1 plate',1]
+];
+const MEALS = [['b','Breakfast'],['l','Lunch'],['s','3 PM snack'],['d','Dinner'],['w','Whey shake']];
+
+/* ---------- storage ---------- */
+const KEY = 'gymlog.v1';
+const fresh = () => ({v:1, settings:{protein:100, water:3000, rest:75, bar:20, plates:[20,15,10,5,2.5,1.25], gh:{token:'', gist:'', auto:false, last:''}}, plan:defaultPlan(), custom:{}, foods:[], days:{}});
+let db;
+try { db = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e){ db = fresh(); }
+db.settings = Object.assign(fresh().settings, db.settings || {});
+db.settings.gh = Object.assign(fresh().settings.gh, db.settings.gh || {});
+db.plan = db.plan || defaultPlan(); db.custom = db.custom || {}; db.foods = db.foods || []; db.days = db.days || {};
+let saveErr = false;
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(db)); saveErr=false; } catch(e){ if(!saveErr) toast('Could not save — storage full or blocked'); saveErr=true; } }
+try { navigator.storage?.persist?.(); } catch(e){}
+const lib = id => db.custom[id] || LIB[id] || {n:id,m:'kg',s:3,r:'10–12',tip:'',q:id};
+
+let cur = ymd(new Date());
+let tab = 'workout';
+const today = () => ymd(new Date());
+const dayGet = d => db.days[d];
+const day = d => (db.days[d] ||= {});
+
+/* ---------- workout data ---------- */
+function planFor(d){ return db.plan[parse(d).getDay()]; }
+function ensureWorkout(d){
+  const D = day(d);
+  if (!D.w){
+    const p = planFor(d);
+    D.w = {name:p.name, ex:p.ex.map(id => newEx(id)), cardio:Object.fromEntries(Object.entries(p.cardio).map(([k,v]) => [k,{plan:v,min:''}])), bp:{s:'',d:''}, done:false};
+  }
+  return D.w;
+}
+function newEx(id){ const L = lib(id); return {id, mode:L.m, base:L.base ?? db.settings.bar, sets:Array.from({length:L.s}, () => ({r:'', w:'', p:[], done:false})), pain:false, note:''}; }
+function setLoad(e, s){
+  if (e.mode === 'plates') return s.p.length ? (Number(e.base)||0) + 2*s.p.reduce((a,b)=>a+b,0) : null;
+  if (e.mode === 'kg' || e.mode === 'pin') return num(s.w);
+  return null;
+}
+function unit(e){ return e.mode === 'pin' ? 'level' : e.mode === 'time' ? 's' : 'kg'; }
+function lastSession(id, before){
+  const ds = Object.keys(db.days).filter(k => k < before).sort().reverse();
+  for (const k of ds){ const w = db.days[k].w; if (!w) continue; const e = w.ex.find(x => x.id === id && x.sets.some(s => s.r !== '')); if (e) return {date:k, e}; }
+  return null;
+}
+function describeSets(e){
+  return e.sets.filter(s => s.r !== '').map(s => {
+    if (e.mode === 'bw') return s.r;
+    if (e.mode === 'time') return s.r + ' s';
+    const L = setLoad(e, s); return `${s.r} × ${L==null?'–':fmt(L)}${e.mode==='pin'?' lvl':' kg'}`;
+  }).join(', ');
+}
+function topReps(r){ const m = String(r).match(/(\d+)(?!.*\d)/); return m ? +m[1] : 15; }
+
+/* ---------- render: header ---------- */
+function renderHead(){
+  const d = parse(cur), t = today();
+  $('#dlbl').textContent = cur === t ? 'Today' : cur === addDays(t,-1) ? 'Yesterday' : `${DAYN[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+  $('#next').disabled = cur >= t; $('#next').style.opacity = cur >= t ? .35 : 1;
+}
+
+/* ---------- render: workout ---------- */
+function vWorkout(){
+  const D = dayGet(cur), w = D?.w, p = planFor(cur);
+  const W = w || {name:p.name, ex:p.ex.map(newEx), cardio:Object.fromEntries(Object.entries(p.cardio).map(([k,v])=>[k,{plan:v,min:''}])), bp:{s:'',d:''}, done:false};
+  const bpS = num(W.bp.s), bpD = num(W.bp.d), high = (bpS && bpS >= 160) || (bpD && bpD >= 100);
+  const doneSets = W.ex.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0), allSets = W.ex.reduce((a,e)=>a+e.sets.length,0);
+  let h = `<div class="card"><div class="row"><div><h2 style="margin:0">${esc(W.name)}</h2><div class="mute">${doneSets} of ${allSets} sets done</div></div>
+    <button class="${W.done?'pri':'ghost'} sm" data-act="wdone" style="flex:none">${W.done?'✓ Completed':'Mark complete'}</button></div>
+    <div class="bar" style="margin-top:10px"><i style="width:${allSets?Math.round(doneSets/allSets*100):0}%"></i></div></div>`;
+  h += `<div class="card"><h3>Pre-gym BP check</h3><div class="row" style="margin-top:8px"><input inputmode="numeric" placeholder="Upper (sys)" data-bp="s" value="${esc(W.bp.s)}" aria-label="Systolic"><input inputmode="numeric" placeholder="Lower (dia)" data-bp="d" value="${esc(W.bp.d)}" aria-label="Diastolic"></div>
+    ${high?'<p class="warn" style="margin:8px 0 0">BP is high today. Do cardio only, skip the weights.</p>':'<p class="mute" style="margin:8px 0 0">If it reads 160/100 or more, do cardio only.</p>'}</div>`;
+  const cardioKeys = Object.keys(W.cardio);
+  if (cardioKeys.length){
+    h += `<div class="card"><h3>Cardio</h3>` + cardioKeys.map(k => `<div class="cardio"><div>${CARDIO[k]} <span class="mute">· plan ${W.cardio[k].plan} min</span></div><input inputmode="numeric" placeholder="min" data-cardio="${k}" value="${esc(W.cardio[k].min)}" aria-label="${CARDIO[k]} minutes"></div>`).join('') + `</div>`;
+  }
+  h += `<div class="card"><h2>Exercises</h2>`;
+  W.ex.forEach((e,i) => {
+    const L = lib(e.id), last = lastSession(e.id, cur);
+    const up = last && last.e.sets.filter(s=>s.r!=='').length >= last.e.sets.length && last.e.sets.every(s => s.r==='' || +s.r >= topReps(L.r)) && ['kg','pin','plates'].includes(e.mode);
+    h += `<div class="ex"><div class="exhead"><div class="nm"><b>${esc(L.n)}</b>
+      <div class="rec">Recommended: <b>${L.s} × ${esc(L.r)}</b></div>
+      <div class="mute">${esc(L.tip)}</div></div>
+      <a class="tag" href="${yt(L.q)}" target="_blank" rel="noopener" style="flex:none;padding:6px 10px;text-decoration:none">▶ How to</a></div>
+      ${last?`<div class="last">Last time (${esc(fmtDate(last.date))}): ${esc(describeSets(last.e)) || '—'}</div>`:''}
+      ${up?'<div class="hint">You hit the top reps last time. Add a little weight today.</div>':''}
+      <div class="sets">${e.sets.map((s,j) => setRow(e,s,i,j)).join('')}</div>
+      <div class="exfoot"><button class="sm ghost" data-act="addset" data-i="${i}">+ Set</button>
+      ${e.sets.length>1?`<button class="sm ghost" data-act="delset" data-i="${i}">− Set</button>`:''}
+      ${last?`<button class="sm ghost" data-act="copylast" data-i="${i}">Copy last</button>`:''}
+      ${['kg','pin','plates'].includes(e.mode)||e.mode==='bw'?`<button class="sm ghost" data-act="mode" data-i="${i}">Unit: ${e.mode==='plates'?'plates':e.mode==='pin'?'level':e.mode==='bw'?'body wt':'kg'}</button>`:''}
+      <button class="sm pain ${e.pain?'on':''}" data-act="pain" data-i="${i}">${e.pain?'Pain noted':'Pain?'}</button>
+      <button class="sm ghost" data-act="delex" data-i="${i}" aria-label="Remove exercise">✕</button></div></div>`;
+  });
+  h += `<button class="ghost" style="width:100%;margin-top:12px" data-act="addex">+ Add exercise</button></div>`;
+  return h;
+}
+function setRow(e,s,i,j){
+  const r = `<input inputmode="numeric" placeholder="${e.mode==='time'?'sec':'reps'}" value="${esc(s.r)}" data-set="r" data-i="${i}" data-j="${j}" aria-label="Set ${j+1} ${e.mode==='time'?'seconds':'reps'}">`;
+  let w;
+  if (e.mode === 'plates'){ const L = setLoad(e,s); w = `<button class="platebtn" data-act="plates" data-i="${i}" data-j="${j}">${s.p.length?`${fmt(L)} kg`:'Plates'}</button>`; }
+  else if (e.mode === 'kg' || e.mode === 'pin') w = `<input inputmode="decimal" placeholder="${e.mode==='pin'?'level':'kg'}" value="${esc(s.w)}" data-set="w" data-i="${i}" data-j="${j}" aria-label="Set ${j+1} ${e.mode==='pin'?'level':'kg'}">`;
+  else w = `<span class="mute" style="text-align:center">${e.mode==='time'?'hold':'body wt'}</span>`;
+  return `<div class="set"><span class="n">${j+1}</span>${r}${w}<button class="chk ${s.done?'done':''}" data-act="done" data-i="${i}" data-j="${j}" aria-label="Set ${j+1} done">✓</button></div>`;
+}
+function fmtDate(s){ const d = parse(s); return `${d.getDate()} ${MON[d.getMonth()]}`; }
+
+/* ---------- render: food & water ---------- */
+function vFood(){
+  const D = dayGet(cur) || {}, S = db.settings;
+  const water = (D.water||[]).reduce((a,b)=>a+b,0), wp = Math.min(1, water/S.water);
+  const meals = D.meals || {}, prot = Object.values(meals).flat().reduce((a,f)=>a+f.p*f.q,0), pp = Math.min(1, prot/S.protein);
+  const chai = D.chai || [], tsp = chai.reduce((a,b)=>a+b,0);
+  let wk=0, wkd=0; for(let k=1;k<=7;k++){ const c = db.days[addDays(cur,-k)]?.chai; if(c){ wk+=c.reduce((a,b)=>a+b,0); wkd++; } }
+  const ring = (p, col) => `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="14"/><circle cx="60" cy="60" r="50" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(p*314).toFixed(1)} 314" transform="rotate(-90 60 60)"/></svg>`;
+  let h = `<div class="card"><h2>Water</h2><div class="ring">${ring(wp,'#1c7ed6')}<div><b style="font-size:26px">${(water/1000).toFixed(2)} L</b><div class="mute">of ${S.water/1000} L target</div>
+    ${(D.water||[]).length?`<div class="mute">${(D.water||[]).length} drinks logged</div>`:''}</div></div>
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="water" data-ml="250">+ Glass 250 ml</button><button data-act="water" data-ml="500">+ 500 ml</button><button class="ghost" data-act="waterundo" style="flex:.5">Undo</button></div></div>`;
+  h += `<div class="card"><h2>Protein</h2><div class="ring">${ring(pp,'var(--pri)')}<div><b style="font-size:26px">${fmt(Math.round(prot))} g</b><div class="mute">of ${S.protein} g target</div>${prot>=S.protein?'<div class="tag">Target met</div>':`<div class="mute">${fmt(Math.round(S.protein-prot))} g to go</div>`}</div></div></div>`;
+  h += `<div class="card"><h2>Chai sugar</h2><p class="mute" style="margin:0 0 8px">Today: <b style="color:var(--ink)">${fmt(tsp)} tsp</b> in ${chai.length} cup${chai.length===1?'':'s'}${wkd?` · last 7 days avg ${fmt(Math.round(wk/wkd*10)/10)} tsp/day`:''}</p>
+    <div class="row wrap">${[0,0.25,0.5,1,1.5,2].map(t=>`<button class="sm ${t===0?'pri':''}" data-act="chai" data-t="${t}" style="flex:1 0 28%">Cup · ${t===0?'no sugar':fmt(t)+' tsp'}</button>`).join('')}</div>
+    ${chai.length?`<div style="margin-top:8px">${chai.map((t,k)=>`<div class="item"><span>Cup ${k+1}: ${t?fmt(t)+' tsp':'no sugar'}</span><button class="sm ghost" data-act="chaidel" data-k="${k}" aria-label="Remove cup">✕</button></div>`).join('')}</div>`:''}</div>`;
+  h += `<div class="card"><h2>Meals</h2>` + MEALS.map(([k,n]) => {
+    const list = meals[k] || [], mp = list.reduce((a,f)=>a+f.p*f.q,0);
+    return `<div style="margin-bottom:12px"><div class="row"><h3>${n} <span class="mute">· ${fmt(Math.round(mp))} g</span></h3><button class="sm" style="flex:none" data-act="addfood" data-m="${k}">+ Add</button></div>
+      ${list.map((f,x)=>`<div class="item"><span>${esc(f.n)} <span class="mute">× ${fmt(f.q)} · ${fmt(Math.round(f.p*f.q*10)/10)} g</span></span><button class="sm ghost" data-act="fooddel" data-m="${k}" data-x="${x}" aria-label="Remove">✕</button></div>`).join('')}</div>`;
+  }).join('') + `<p class="mute" style="margin:0">Protein values are approximate per serving.</p></div>`;
+  return h;
+}
+
+/* ---------- render: body ---------- */
+function vBody(){
+  const B = dayGet(cur)?.b || {};
+  const series = k => Object.keys(db.days).sort().map(d => [d, num(db.days[d].b?.[k])]).filter(x => x[1] != null);
+  const wt = series('wt'), ws = series('waist'), sy = series('sys'), di = series('dia');
+  const lastWt = wt.at(-1)?.[1], h = 1.73, bmi = lastWt ? lastWt/(h*h) : null;
+  let o = `<div class="card"><h2>Log for ${esc(cur===today()?'today':fmtDate(cur))}</h2>
+    <div class="row"><label class="f">Weight (kg)<input inputmode="decimal" data-body="wt" value="${esc(B.wt)}"></label><label class="f">Waist (cm)<input inputmode="decimal" data-body="waist" value="${esc(B.waist)}"></label></div>
+    <div class="row"><label class="f">BP upper<input inputmode="numeric" data-body="sys" value="${esc(B.sys)}"></label><label class="f">BP lower<input inputmode="numeric" data-body="dia" value="${esc(B.dia)}"></label><label class="f">Pulse<input inputmode="numeric" data-body="pulse" value="${esc(B.pulse)}"></label></div>
+    <p class="mute" style="margin:0">Weigh weekly, same day and time. Waist every 2 weeks at the navel.</p></div>`;
+  o += `<div class="card"><div class="stat"><div><span class="mute">Latest weight</span><b>${lastWt?fmt(lastWt)+' kg':'—'}</b>${wt.length>1?`<span class="mute">${fmtChange(wt[0][1],lastWt,'kg')} since ${fmtDate(wt[0][0])}</span>`:''}</div>
+    <div><span class="mute">BMI</span><b>${bmi?bmi.toFixed(1):'—'}</b><span class="mute">height 173 cm</span></div>
+    <div><span class="mute">Latest waist</span><b>${ws.length?fmt(ws.at(-1)[1])+' cm':'—'}</b>${ws.length>1?`<span class="mute">${fmtChange(ws[0][1],ws.at(-1)[1],'cm')}</span>`:''}</div>
+    <div><span class="mute">Latest BP</span><b>${sy.length?`${fmt(sy.at(-1)[1])}/${fmt(di.at(-1)?.[1]??0)}`:'—'}</b></div></div></div>`;
+  o += `<div class="card"><h3>Weight (kg)</h3>${lineChart([wt])}</div>`;
+  o += `<div class="card"><h3>Waist (cm)</h3>${lineChart([ws])}</div>`;
+  o += `<div class="card"><h3>Blood pressure</h3>${lineChart([sy,di],['#c92a2a','#1c7ed6'])}<p class="mute" style="margin:4px 0 0"><span style="color:#c92a2a">●</span> upper &nbsp; <span style="color:#1c7ed6">●</span> lower</p></div>`;
+  return o;
+}
+function fmtChange(a,b,u){ const d = Math.round((b-a)*10)/10; return `${d>0?'+':''}${fmt(d)} ${u}`; }
+function lineChart(sets, cols=['var(--pri)']){
+  const pts = sets.flat(); if (pts.length < 2) return '<p class="mute">Log at least two entries to see a trend.</p>';
+  const W=340,H=170,L=36,R=10,T=10,Bm=24;
+  const t = s => parse(s).getTime(), xs = pts.map(p=>t(p[0])), ys = pts.map(p=>p[1]);
+  let x0=Math.min(...xs), x1=Math.max(...xs); if(x0===x1){x0-=864e5;x1+=864e5;}
+  let y0=Math.min(...ys), y1=Math.max(...ys); const padY=(y1-y0)*.15||1; y0-=padY; y1+=padY;
+  const X = v => L+(v-x0)/(x1-x0)*(W-L-R), Y = v => T+(1-(v-y0)/(y1-y0))*(H-T-Bm);
+  let g = '';
+  for (let k=0;k<=3;k++){ const v=y0+(y1-y0)*k/3; g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-4}" y="${Y(v)+4}" font-size="10" text-anchor="end" fill="var(--mute)">${fmt(Math.round(v*10)/10)}</text>`; }
+  const fd = pts.reduce((a,p)=>t(p[0])<t(a[0])?p:a), ld = pts.reduce((a,p)=>t(p[0])>t(a[0])?p:a);
+  g += `<text x="${L}" y="${H-6}" font-size="10" fill="var(--mute)">${fmtDate(fd[0])}</text><text x="${W-R}" y="${H-6}" font-size="10" text-anchor="end" fill="var(--mute)">${fmtDate(ld[0])}</text>`;
+  sets.forEach((s,k) => { const c = cols[k]||cols[0]; if(!s.length) return;
+    g += `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" points="${s.map(p=>`${X(t(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}"/>`;
+    g += s.map(p=>`<circle cx="${X(t(p[0])).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3.5" fill="${c}"/>`).join(''); });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg>`;
+}
+
+/* ---------- render: progress ---------- */
+let calMonth = null, exPick = 'leg-press';
+function vProgress(){
+  const S = db.settings, base = calMonth || cur.slice(0,7);
+  const [yy,mm] = base.split('-').map(Number), first = new Date(yy,mm-1,1), days = new Date(yy,mm,0).getDate();
+  let cal = DAYN.map(d=>`<div class="h">${d[0]}</div>`).join('') + '<div></div>'.repeat(first.getDay());
+  for (let k=1;k<=days;k++){
+    const d = `${yy}-${pad(mm)}-${pad(k)}`, D = db.days[d] || {};
+    const wd = D.w?.done || D.w?.ex?.some(e=>e.sets.some(s=>s.done));
+    const wm = (D.water||[]).reduce((a,b)=>a+b,0) >= S.water;
+    const pm = Object.values(D.meals||{}).flat().reduce((a,f)=>a+f.p*f.q,0) >= S.protein;
+    cal += `<button data-act="goto" data-d="${d}" class="${d===today()?'today':''}" ${d>today()?'disabled style="opacity:.35"':''}>${k}<span class="dots">${wd?'<i style="background:var(--pri)"></i>':''}${wm?'<i style="background:#1c7ed6"></i>':''}${pm?'<i style="background:var(--acc)"></i>':''}</span></button>`;
+  }
+  let wkW=0, wkSets=0, wkWater=0, wkProt=0;
+  for (let k=0;k<7;k++){ const D = db.days[addDays(today(),-k)] || {};
+    if (D.w?.done || D.w?.ex?.some(e=>e.sets.some(s=>s.done))) wkW++;
+    wkSets += D.w?.ex?.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0) || 0;
+    wkWater += (D.water||[]).reduce((a,b)=>a+b,0); wkProt += Object.values(D.meals||{}).flat().reduce((a,f)=>a+f.p*f.q,0); }
+  let streak=0; for(let k=0;k<400;k++){ const D=db.days[addDays(today(),-k)]; const pd=parse(addDays(today(),-k)).getDay(); const did=D?.w?.done||D?.w?.ex?.some(e=>e.sets.some(s=>s.done)); if(did) streak++; else if(pd===0||k===0) continue; else break; }
+  const ids = [...new Set(Object.values(db.plan).flatMap(p=>p.ex).filter(id=>['kg','pin','plates'].includes(lib(id).m)))];
+  if (!ids.includes(exPick)) exPick = ids[0];
+  const ser = Object.keys(db.days).sort().map(d => { const e = db.days[d].w?.ex.find(x=>x.id===exPick); if(!e) return null; const best = Math.max(...e.sets.map(s=>setLoad(e,s)??-1)); return best>=0?[d,best,e.mode]:null; }).filter(Boolean);
+  let h = `<div class="card"><h2>Last 7 days</h2><div class="stat"><div><span class="mute">Workouts</span><b>${wkW}</b></div><div><span class="mute">Sets done</span><b>${wkSets}</b></div>
+    <div><span class="mute">Avg water</span><b>${(wkWater/7/1000).toFixed(1)} L</b></div><div><span class="mute">Avg protein</span><b>${Math.round(wkProt/7)} g</b></div></div>
+    <p class="mute" style="margin:8px 0 0">Workout streak: <b style="color:var(--ink)">${streak} day${streak===1?'':'s'}</b> (Sundays don't break it)</p></div>`;
+  h += `<div class="card"><div class="row"><button class="sm ghost" style="flex:none" data-act="calprev" aria-label="Previous month">‹</button><h2 style="margin:0;text-align:center">${MON[mm-1]} ${yy}</h2><button class="sm ghost" style="flex:none" data-act="calnext" aria-label="Next month">›</button></div>
+    <div class="cal" style="margin-top:10px">${cal}</div>
+    <p class="mute" style="margin:8px 0 0"><span style="color:var(--pri)">●</span> workout <span style="color:#1c7ed6">●</span> water met <span style="color:var(--acc)">●</span> protein met · tap a day to open it</p></div>`;
+  h += `<div class="card"><h2>Exercise progress</h2><select id="expick" aria-label="Exercise">${ids.map(id=>`<option value="${id}" ${id===exPick?'selected':''}>${esc(lib(id).n)}</option>`).join('')}</select>
+    <div style="margin-top:8px">${lineChart([ser.map(x=>[x[0],x[1]])])}</div><p class="mute" style="margin:0">Heaviest set each session${ser[0]?.[2]==='pin'?' (machine level)':' (kg)'}.</p></div>`;
+  return h;
+}
+
+/* ---------- render: settings ---------- */
+function vSettings(){
+  const S = db.settings, gh = S.gh;
+  let h = `<div class="card"><h2>Targets</h2>
+    <div class="row"><label class="f">Protein (g/day)<input inputmode="numeric" data-setting="protein" value="${S.protein}"></label><label class="f">Water (ml/day)<input inputmode="numeric" data-setting="water" value="${S.water}"></label></div>
+    <div class="row"><label class="f">Rest timer (s)<input inputmode="numeric" data-setting="rest" value="${S.rest}"></label><label class="f">Barbell (kg)<input inputmode="decimal" data-setting="bar" value="${S.bar}"></label></div>
+    <label class="f">Plates at your gym (kg, comma separated)<input data-setting="plates" value="${S.plates.join(', ')}"></label>
+    <p class="mute" style="margin:0">Protein 100 g/day ≈ 1.2 g per kg of your 86 kg. Check with your doctor given your liver and kidney tests.</p></div>`;
+  h += `<div class="card"><h2>Weekly plan</h2>` + [1,2,3,4,5,6,0].map(k => { const p = db.plan[k];
+    return `<details style="margin-bottom:8px"><summary style="font-weight:600;min-height:36px;cursor:pointer">${DAYN[k]} · ${esc(p.name)} <span class="mute">(${p.ex.length})</span></summary>
+      ${p.ex.map((id,x)=>`<div class="item"><span>${esc(lib(id).n)}</span><span style="display:flex;gap:4px">${x?`<button class="sm ghost" data-act="planup" data-k="${k}" data-x="${x}" aria-label="Move up">↑</button>`:''}<button class="sm ghost" data-act="plandel" data-k="${k}" data-x="${x}" aria-label="Remove">✕</button></span></div>`).join('')}
+      <button class="sm" style="margin-top:6px" data-act="planadd" data-k="${k}">+ Add exercise</button></details>`; }).join('') +
+    `<button class="sm ghost" data-act="planreset">Reset to original plan</button></div>`;
+  h += `<div class="card"><h2>Backup & export</h2>
+    <p class="mute" style="margin-top:0">Your data is saved on this phone only. Back up regularly.</p>
+    <div class="row wrap"><button class="pri" data-act="share">Share backup</button><button data-act="download">Download backup</button></div>
+    <div class="row wrap" style="margin-top:8px"><button class="ghost" data-act="restore">Restore from file</button><button class="ghost" data-act="csv">Export CSV (Excel)</button></div>
+    <input type="file" id="restorefile" accept=".json,application/json" hidden>
+    <p class="mute">"Share backup" opens Android's share menu: pick Gmail to email it, or Drive to save it.</p></div>`;
+  h += `<div class="card"><h2>Cloud backup (GitHub Gist)</h2>
+    <p class="mute" style="margin-top:0">Saves a private copy to your GitHub account. Needs a GitHub token with only the <b>gist</b> permission.</p>
+    <label class="f">GitHub token<input type="password" id="ghtoken" autocomplete="off" value="${esc(gh.token)}" placeholder="ghp_…"></label>
+    <label class="f">Gist ID (filled in automatically after the first backup)<input id="ghgist" value="${esc(gh.gist)}" placeholder="created on first backup"></label>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="ghauto" ${gh.auto?'checked':''} style="width:22px;height:22px"> Back up automatically once a day</label>
+    <div class="row wrap"><button class="pri" data-act="ghsave">Back up now</button><button class="ghost" data-act="ghload">Restore from Gist</button></div>
+    <p class="mute" style="margin-bottom:0">${gh.last?`Last cloud backup: ${esc(gh.last)}`:'No cloud backup yet.'}</p></div>`;
+  h += `<div class="card"><h2>About</h2><p class="mute" style="margin:0">GymLog works offline. Data: ${Object.keys(db.days).length} days logged, about ${Math.round(JSON.stringify(db).length/1024)} KB.</p>
+    <button class="sm ghost" style="margin-top:8px;color:var(--warn)" data-act="wipe">Delete all data</button></div>`;
+  return h;
+}
+
+/* ---------- main render ---------- */
+const TITLES = {workout:'Workout', food:'Food & water', body:'Body', progress:'Progress', settings:'Settings'};
+function render(){
+  renderHead();
+  $('#ttl').textContent = TITLES[tab];
+  const y = scrollY;
+  $('#view').innerHTML = tab==='workout'?vWorkout():tab==='food'?vFood():tab==='body'?vBody():tab==='progress'?vProgress():vSettings();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  scrollTo(0, y);
+}
+
+/* ---------- modal ---------- */
+function openSheet(html){ $('#sheet').innerHTML = html; $('#modal').classList.add('on'); }
+function closeSheet(){ $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeSheet(); });
+
+let pctx = null;
+function plateSheet(i,j){
+  const w = ensureWorkout(cur), e = w.ex[i], s = e.sets[j]; pctx = {i,j};
+  const L = setLoad(e,s);
+  openSheet(`<h2>${esc(lib(e.id).n)} · set ${j+1}</h2>
+    <p class="mute" style="margin:0">Tap plates for <b>one side</b>. Total counts both sides plus the base.</p>
+    <label class="f" style="margin-top:8px">Base weight: bar or sled (kg)<input inputmode="decimal" id="pbase" value="${esc(e.base)}"></label>
+    <div style="font-size:15px">One side: <b>${s.p.length?s.p.map(fmt).join(' + '):'none'}</b></div>
+    <div style="font-size:24px;font-weight:700;margin:4px 0">Total ${L==null?'—':fmt(L)+' kg'}</div>
+    <div class="plates">${db.settings.plates.map(p=>`<button data-act="padd" data-p="${p}">${fmt(p)}</button>`).join('')}</div>
+    <div class="row"><button class="ghost" data-act="pundo">Remove last</button><button class="ghost" data-act="pclear">Clear</button><button class="pri" data-act="pclose">Done</button></div>`);
+}
+function foodSheet(m){
+  const all = [...db.foods.map(f=>[f.n,f.u,f.p,1]), ...FOODS];
+  openSheet(`<h2>Add to ${MEALS.find(x=>x[0]===m)[1]}</h2>
+    <input id="fsearch" placeholder="Search foods" aria-label="Search foods">
+    <label class="f" style="margin-top:8px">Servings<input inputmode="decimal" id="fqty" value="1"></label>
+    <div class="foodlist" id="flist">${all.map((f,x)=>`<button class="food" data-act="fpick" data-m="${m}" data-x="${x}" data-name="${esc(f[0].toLowerCase())}">${esc(f[0])}<span>${esc(f[1])} · ${fmt(f[2])} g</span></button>`).join('')}</div>
+    <details><summary style="font-weight:600;min-height:40px">Add your own food</summary>
+      <div class="row"><input id="cfn" placeholder="Name"><input id="cfu" placeholder="Serving" style="flex:.7"><input id="cfp" inputmode="decimal" placeholder="Protein g" style="flex:.7"></div>
+      <button class="sm" style="margin-top:6px" data-act="fcustom" data-m="${m}">Save and add</button></details>`);
+  foodSheet.all = all;
+  $('#fsearch').addEventListener('input', ev => { const q = ev.target.value.toLowerCase(); document.querySelectorAll('#flist .food').forEach(b => b.style.display = b.dataset.name.includes(q)?'':'none'); });
+}
+function exSheet(target){
+  const ids = Object.keys({...LIB, ...db.custom});
+  openSheet(`<h2>Add exercise</h2><input id="esearch" placeholder="Search" aria-label="Search exercises">
+    <div class="foodlist" id="elist">${ids.map(id=>`<button class="food" data-act="epick" data-id="${id}" data-name="${esc(lib(id).n.toLowerCase())}">${esc(lib(id).n)}<span>${lib(id).s} × ${esc(lib(id).r)}</span></button>`).join('')}</div>
+    <details><summary style="font-weight:600;min-height:40px">New exercise</summary>
+      <input id="nen" placeholder="Name" style="margin-bottom:6px">
+      <div class="row"><input id="nes" inputmode="numeric" placeholder="Sets" value="3"><input id="ner" placeholder="Reps" value="10–12"><select id="nem"><option value="kg">kg</option><option value="pin">machine level</option><option value="plates">plates</option><option value="bw">body weight</option><option value="time">seconds</option></select></div>
+      <button class="sm" style="margin-top:6px" data-act="enew">Create and add</button></details>`);
+  exSheet.target = target;
+  $('#esearch').addEventListener('input', ev => { const q = ev.target.value.toLowerCase(); document.querySelectorAll('#elist .food').forEach(b => b.style.display = b.dataset.name.includes(q)?'':'none'); });
+}
+function addExTo(id){
+  const t = exSheet.target;
+  if (t === 'day'){ ensureWorkout(cur).ex.push(newEx(id)); }
+  else { db.plan[t].ex.push(id); }
+  save(); closeSheet(); render(); toast(`Added ${lib(id).n}`);
+}
+
+/* ---------- rest timer ---------- */
+let tEnd = 0, tInt = null;
+function startTimer(sec){ tEnd = Date.now() + sec*1000; $('#timer').classList.add('on'); clearInterval(tInt); tick(); tInt = setInterval(tick, 250); }
+function tick(){ const left = Math.max(0, Math.round((tEnd-Date.now())/1000)); $('#tleft').textContent = `${Math.floor(left/60)}:${pad(left%60)}`;
+  if (left <= 0){ clearInterval(tInt); $('#timer').classList.remove('on'); try{ navigator.vibrate?.([300,120,300]); }catch(e){} beep(); } }
+function beep(){ try{ const a = new (window.AudioContext||window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.value = .2; o.start(); o.stop(a.currentTime+.35); }catch(e){} }
+$('#tplus').addEventListener('click', () => { tEnd += 15000; tick(); });
+$('#tskip').addEventListener('click', () => { tEnd = 0; clearInterval(tInt); $('#timer').classList.remove('on'); });
+
+/* ---------- backup ---------- */
+const backupJSON = () => JSON.stringify({app:'GymLog', exported:new Date().toISOString(), data:db});
+const fname = () => `gymlog-backup-${today()}.json`;
+function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text],{type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); }
+async function shareBackup(){
+  const file = new File([backupJSON()], fname(), {type:'application/json'});
+  try { if (navigator.canShare?.({files:[file]})) { await navigator.share({files:[file], title:'GymLog backup'}); return; } } catch(e){ if (e.name === 'AbortError') return; }
+  download(fname(), backupJSON(), 'application/json'); toast('Sharing not available — downloaded instead');
+}
+function importData(text){
+  const o = JSON.parse(text), d = o.data || o;
+  if (!d.days || !d.settings) throw new Error('Not a GymLog backup');
+  db = d; save(); render(); toast('Data restored');
+}
+function csvExport(){
+  const q = v => `"${String(v??'').replace(/"/g,'""')}"`;
+  let a = ['Date,Workout,Exercise,Set,Reps or seconds,Unit,Load,Plates per side,Done,Pain'];
+  let b = ['Date,Water ml,Protein g,Chai cups,Chai sugar tsp,Weight kg,Waist cm,BP upper,BP lower,Pulse,Cycling min,Cross trainer min,Incline walk min'];
+  Object.keys(db.days).sort().forEach(d => { const D = db.days[d];
+    D.w?.ex.forEach(e => e.sets.forEach((s,j) => { if (s.r==='' && !s.done) return; const L = setLoad(e,s);
+      a.push([d, q(D.w.name), q(lib(e.id).n), j+1, s.r, unit(e), L??'', q(s.p.join('+')), s.done?'yes':'no', e.pain?'yes':''].join(',')); }));
+    const prot = Object.values(D.meals||{}).flat().reduce((x,f)=>x+f.p*f.q,0);
+    b.push([d,(D.water||[]).reduce((x,y)=>x+y,0),Math.round(prot),(D.chai||[]).length,(D.chai||[]).reduce((x,y)=>x+y,0),D.b?.wt??'',D.b?.waist??'',D.b?.sys??'',D.b?.dia??'',D.b?.pulse??'',D.w?.cardio?.c?.min??'',D.w?.cardio?.x?.min??'',D.w?.cardio?.w?.min??''].join(','));
+  });
+  download(`gymlog-workouts-${today()}.csv`, a.join('\n'), 'text/csv');
+  setTimeout(() => download(`gymlog-daily-${today()}.csv`, b.join('\n'), 'text/csv'), 600);
+}
+async function ghSave(silent){
+  const gh = db.settings.gh; if (!gh.token){ if(!silent) toast('Add your GitHub token first'); return; }
+  const body = {description:'GymLog backup', files:{'gymlog-backup.json':{content:backupJSON()}}};
+  try {
+    const r = await fetch(gh.gist ? `https://api.github.com/gists/${gh.gist}` : 'https://api.github.com/gists', {method:gh.gist?'PATCH':'POST', headers:{Authorization:`Bearer ${gh.token}`, Accept:'application/vnd.github+json'}, body:JSON.stringify(gh.gist?body:{...body, public:false})});
+    if (!r.ok) throw new Error(r.status === 401 ? 'token rejected' : r.status === 404 ? 'gist not found' : 'error ' + r.status);
+    const j = await r.json(); gh.gist = j.id; const n = new Date(); gh.last = `${fmtDate(ymd(n))} ${pad(n.getHours())}:${pad(n.getMinutes())}`; gh.lastDay = today(); save();
+    if (!silent){ toast('Backed up to GitHub'); render(); }
+  } catch(e){ if(!silent) toast('Cloud backup failed: ' + e.message); }
+}
+async function ghLoad(){
+  const gh = db.settings.gh; if (!gh.token || !gh.gist){ toast('Need token and Gist ID'); return; }
+  try {
+    const r = await fetch(`https://api.github.com/gists/${gh.gist}`, {headers:{Authorization:`Bearer ${gh.token}`, Accept:'application/vnd.github+json'}});
+    if (!r.ok) throw new Error('error ' + r.status);
+    const j = await r.json(), f = j.files['gymlog-backup.json']; if (!f) throw new Error('no backup file in gist');
+    const text = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
+    if (!await askConfirm('Replace the data on this phone with the cloud backup?')) return;
+    const keep = {...db.settings.gh}; importData(text); db.settings.gh = keep; save();
+  } catch(e){ toast('Restore failed: ' + e.message); }
+}
+function askConfirm(msg){ return new Promise(res => { openSheet(`<h2>${esc(msg)}</h2><div class="row" style="margin-top:12px"><button class="ghost" id="cno">Cancel</button><button class="pri" id="cyes">Yes</button></div>`);
+  $('#cno').onclick = () => { closeSheet(); res(false); }; $('#cyes').onclick = () => { closeSheet(); res(true); }; }); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act],[data-tab]'); if (!b) return;
+  if (b.dataset.tab){ tab = b.dataset.tab; scrollTo(0,0); render(); return; }
+  const a = b.dataset.act, i = +b.dataset.i, j = +b.dataset.j;
+  const w = () => ensureWorkout(cur);
+  switch(a){
+    case 'done': { const s = w().ex[i].sets[j]; s.done = !s.done; save(); render(); if (s.done) startTimer(db.settings.rest); break; }
+    case 'addset': { const e = w().ex[i], ls = e.sets.at(-1); e.sets.push({r:ls?.r||'', w:ls?.w||'', p:[...(ls?.p||[])], done:false}); save(); render(); break; }
+    case 'delset': { w().ex[i].sets.pop(); save(); render(); break; }
+    case 'copylast': { const e = w().ex[i], l = lastSession(e.id, cur); if (!l) break; e.mode = l.e.mode; e.base = l.e.base;
+      e.sets = l.e.sets.map(s => ({r:s.r, w:s.w, p:[...s.p], done:false})); save(); render(); toast('Copied — adjust and tick each set'); break; }
+    case 'mode': { const e = w().ex[i], order = ['kg','pin','plates','bw']; e.mode = order[(order.indexOf(e.mode)+1)%order.length]; save(); render(); break; }
+    case 'pain': { const e = w().ex[i]; e.pain = !e.pain; save(); render(); if (e.pain) toast('Noted. Lighten it or cut the range next time.'); break; }
+    case 'delex': { if (!await askConfirm(`Remove ${lib(w().ex[i].id).n} from this day?`)) break; w().ex.splice(i,1); save(); render(); break; }
+    case 'addex': exSheet('day'); break;
+    case 'wdone': { const W = w(); W.done = !W.done; save(); render(); if (W.done) toast('Workout complete. Well done!'); break; }
+    case 'plates': plateSheet(i,j); break;
+    case 'padd': { const s = w().ex[pctx.i].sets[pctx.j]; s.p.push(+b.dataset.p); save(); plateSheet(pctx.i,pctx.j); break; }
+    case 'pundo': { w().ex[pctx.i].sets[pctx.j].p.pop(); save(); plateSheet(pctx.i,pctx.j); break; }
+    case 'pclear': { w().ex[pctx.i].sets[pctx.j].p = []; save(); plateSheet(pctx.i,pctx.j); break; }
+    case 'pclose': closeSheet(); render(); break;
+    case 'water': { const D = day(cur); (D.water ||= []).push(+b.dataset.ml); save(); render(); break; }
+    case 'waterundo': { const D = day(cur); D.water?.pop(); save(); render(); break; }
+    case 'chai': { const D = day(cur); (D.chai ||= []).push(+b.dataset.t); save(); render(); break; }
+    case 'chaidel': { day(cur).chai.splice(+b.dataset.k,1); save(); render(); break; }
+    case 'addfood': foodSheet(b.dataset.m); break;
+    case 'fpick': { const f = foodSheet.all[+b.dataset.x], q = num($('#fqty').value) || 1, D = day(cur); D.meals ||= {}; (D.meals[b.dataset.m] ||= []).push({n:f[0], u:f[1], p:f[2], q}); save(); closeSheet(); render(); toast(`Added ${f[0]}`); break; }
+    case 'fcustom': { const n = $('#cfn').value.trim(), p = num($('#cfp').value); if (!n || p==null){ toast('Enter a name and protein'); break; }
+      db.foods.unshift({n, u:$('#cfu').value.trim()||'1 serving', p}); const D = day(cur); D.meals ||= {}; (D.meals[b.dataset.m] ||= []).push({n, u:'', p, q:num($('#fqty').value)||1}); save(); closeSheet(); render(); break; }
+    case 'fooddel': { day(cur).meals[b.dataset.m].splice(+b.dataset.x,1); save(); render(); break; }
+    case 'epick': addExTo(b.dataset.id); break;
+    case 'enew': { const n = $('#nen').value.trim(); if (!n){ toast('Enter a name'); break; } const id = 'c-' + uid();
+      db.custom[id] = {n, m:$('#nem').value, base:$('#nem').value==='plates'?db.settings.bar:undefined, s:Math.max(1, Math.min(10, parseInt($('#nes').value)||3)), r:$('#ner').value||'10–12', tip:'Your own exercise.', q:n+' proper form'}; addExTo(id); break; }
+    case 'goto': cur = b.dataset.d; tab = 'workout'; scrollTo(0,0); render(); break;
+    case 'calprev': case 'calnext': { const base = calMonth || cur.slice(0,7); let [y,m] = base.split('-').map(Number); m += a==='calnext'?1:-1; if(m<1){m=12;y--;} if(m>12){m=1;y++;} calMonth = `${y}-${pad(m)}`; render(); break; }
+    case 'planadd': exSheet(+b.dataset.k); break;
+    case 'plandel': { db.plan[+b.dataset.k].ex.splice(+b.dataset.x,1); save(); render(); break; }
+    case 'planup': { const ex = db.plan[+b.dataset.k].ex, x = +b.dataset.x; [ex[x-1],ex[x]] = [ex[x],ex[x-1]]; save(); render(); break; }
+    case 'planreset': if (await askConfirm('Reset the weekly plan to the original? Your logs stay.')){ db.plan = defaultPlan(); save(); render(); } break;
+    case 'share': shareBackup(); break;
+    case 'download': download(fname(), backupJSON(), 'application/json'); break;
+    case 'restore': $('#restorefile').click(); break;
+    case 'csv': csvExport(); break;
+    case 'ghsave': ghSave(false); break;
+    case 'ghload': ghLoad(); break;
+    case 'wipe': if (await askConfirm('Delete ALL data on this phone? Make a backup first.')){ db = fresh(); save(); render(); toast('All data deleted'); } break;
+  }
+});
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.id === 'restorefile' && t.files[0]){ const text = await t.files[0].text(); if (await askConfirm('Replace the data on this phone with this backup file?')){ try { importData(text); } catch(e){ toast('Restore failed: ' + e.message); } } t.value=''; return; }
+  if (t.id === 'expick'){ exPick = t.value; render(); return; }
+  if (t.id === 'pbase'){ const e = ensureWorkout(cur).ex[pctx.i]; e.base = num(t.value) ?? 0; save(); plateSheet(pctx.i,pctx.j); return; }
+  if (t.dataset.setting){ const k = t.dataset.setting, S = db.settings;
+    if (k === 'plates') S.plates = t.value.split(/[,\s]+/).map(Number).filter(n=>n>0).sort((x,y)=>y-x);
+    else { const v = num(t.value); if (v != null && v > 0) S[k] = v; }
+    save(); render(); toast('Saved'); return; }
+  if (t.id === 'ghtoken' || t.id === 'ghgist'){ db.settings.gh[t.id==='ghtoken'?'token':'gist'] = t.value.trim(); save(); toast('Saved'); return; }
+  if (t.id === 'ghauto'){ db.settings.gh.auto = t.checked; save(); return; }
+});
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.set){ const s = ensureWorkout(cur).ex[+t.dataset.i].sets[+t.dataset.j]; s[t.dataset.set] = t.value.trim(); save(); return; }
+  if (t.dataset.bp){ ensureWorkout(cur).bp[t.dataset.bp] = t.value.trim(); save(); return; }
+  if (t.dataset.cardio){ ensureWorkout(cur).cardio[t.dataset.cardio].min = t.value.trim(); save(); return; }
+  if (t.dataset.body){ const D = day(cur); (D.b ||= {})[t.dataset.body] = t.value.trim(); save(); return; }
+});
+document.addEventListener('focusout', ev => { if (ev.target.dataset.bp && tab==='workout') render(); });
+$('#prev').addEventListener('click', () => { cur = addDays(cur,-1); calMonth = null; render(); });
+$('#next').addEventListener('click', () => { if (cur < today()){ cur = addDays(cur,1); calMonth = null; render(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ const t = today(); if (cur > t) cur = t; render(); } });
+
+/* ---------- start ---------- */
+render();
+const gh = db.settings.gh;
+if (gh.auto && gh.token && gh.lastDay !== today() && navigator.onLine) ghSave(true);
+if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+}
+</script>
+</body>
+</html>
